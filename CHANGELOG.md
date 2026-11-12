@@ -1,3 +1,17 @@
+# AE1 — Angel's Egg 1 · v0.3.2-alpha
+
+**2D games export again.** A patch release: one fix, no new features.
+
+- **Fixed: every 2D (point-and-click) project failed to export.** Build & Ship answered with a list of engine modules
+  "not in ENGINE_MODULES": the built-ins added with the 3D work had never been added to the 2D build. They are now, in
+  the order the 2D build needs. With them in, the build's duplicate-name check ran for the first time and found names
+  defined in more than one module: shared helpers now have one definition each, and names two modules used for
+  different things are renamed. The check also now sees the second and later names in a one-line declaration
+  (`const a = 1, b = 2;`), which is how one of them had slipped past it.
+  A 2D build opens by double-click from disk and plays as before; 3D builds are unchanged.
+
+---
+
 # AE1 — Angel's Egg 1 · v0.3.1-alpha
 
 **The AE1 logo, and a hardening.** A patch release: nothing new to learn, two things a visitor sees and one they
