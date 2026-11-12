@@ -23,12 +23,11 @@
  * game, and this file ships in the classic bundle untouched (Principle 2).
  */
 
-import { AE1Element, defineDatAccessors } from './element.js';
+import { AE1Element, defineDatAccessors, DEG } from './element.js';
 import { AE1Model } from './model3d.js';
 import { AE1Hitbox } from './hitbox.js';
 import { AE1LockMarker } from './lockmarker.js';
 
-const DEG = Math.PI / 180;
 
 /** Shortest-path angle lerp, degrees. Turning 350Â°â†’10Â° goes 20Â°, not âˆ’340Â°. */
 export function turnToward(current, target, maxStep) {

@@ -23,10 +23,9 @@
  * no three.js here, per the architecture split.
  */
 
-import { AE1Element, defineDatAccessors } from './element.js';
+import { AE1Element, defineDatAccessors, DEG } from './element.js';
 import { AE1ThirdPersonCharacter } from './thirdperson.js';
 
-const DEG = Math.PI / 180;
 
 class AE1AudioVolumeBase extends AE1Element {
   /** The player, cached per scene life. */

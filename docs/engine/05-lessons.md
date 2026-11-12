@@ -727,6 +727,18 @@ it — "Could not load scene" with a perfectly valid-looking file. Write scene J
 BOM-less (`[System.IO.File]::WriteAllText` with `UTF8Encoding($false)`), the same
 lesson the forges learned as readers (`utf-8-sig`), now learned as a writer.
 
+### A guard that fires first hides the check behind it
+
+Every 2D export refused on an unlisted module — the guard from "An export
+shipped a class that did not exist" doing its job. Listing the modules let
+the NEXT check run for the first time, and it refused too: names declared
+twice, two of them between modules that were listed all along. And past
+that, one more the collision check could not see (the second name in
+`const B = 1, WS = 4`), found only by parsing the bundle. **Lesson: when a
+refusal has stood for a while, the checks after it have not run in that
+long either.** Clearing one is not the fix; the fix is a build that gets all
+the way to a page, and then driving the page (§18.122).
+
 ---
 
 ## Two false alarms
