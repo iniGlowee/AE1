@@ -19,6 +19,8 @@
  * open bag exactly like `saveData`.
  */
 
+import { clamp01 } from './musicbus.js';
+
 export const SETTINGS_FORMAT = 1;
 
 /** What the engine itself reads. Authors may add anything alongside. */
@@ -124,4 +126,3 @@ export class AE1Settings {
   }
 }
 
-const clamp01 = (n) => Math.max(0, Math.min(1, Number(n) || 0));

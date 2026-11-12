@@ -33,10 +33,9 @@
  *   (faceNormal 1)      ; +1: approach from local +Z (default), -1: local -Z
  */
 
-import { AE1Element, defineDatAccessors } from './element.js';
+import { AE1Element, defineDatAccessors, DEG } from './element.js';
 import { AE1Model } from './model3d.js';
 
-const DEG = Math.PI / 180;
 
 export class AE1Ladder extends AE1Model {
   /** climb geometry, computed lazily from the bound object's rung sockets */

@@ -25,7 +25,7 @@
 
 import { AE1Element, defineDatAccessors } from './element.js';
 
-function findPlayer(scn) {
+export function findPlayer(scn) {
   return scn?.all().find((e) => e._inv && typeof e.equipIndex === 'function') ?? null;
 }
 

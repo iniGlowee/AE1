@@ -835,6 +835,10 @@ export function defineDatAccessor(proto, key) {
   }
 }
 
+/** Degrees to radians. One definition: the classic 2D bundle concatenates every
+ *  module into one scope, so a per-module copy is a redeclaration there. */
+export const DEG = Math.PI / 180;
+
 /** Define accessors for every key in a class's static agsDat. For built-ins. */
 export function defineDatAccessors(cls) {
   for (const key of Object.keys(cls.agsDat ?? {})) defineDatAccessor(cls.prototype, key);

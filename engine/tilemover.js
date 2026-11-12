@@ -18,8 +18,8 @@
 import { defineDatAccessors } from './element.js';
 import { AE1ThirdPersonCharacter } from './thirdperson.js';
 
-const B = 1, WN = 2, WS = 4, WE = 8, WW = 16; // packed clip bits
-const DEG = 180 / Math.PI;
+const CLIP_B = 1, CLIP_WN = 2, CLIP_WS = 4, CLIP_WE = 8, CLIP_WW = 16; // packed clip bits
+const RAD_TO_DEG = 180 / Math.PI;
 
 // 8 directions as (dx, dz); orthogonals first (BFS explores them before diagonals).
 const DIRS = [
@@ -82,21 +82,21 @@ export class AE1TileMover extends AE1ThirdPersonCharacter {
 
   _clampTile(v) { return v < 0 ? 0 : v >= this._N ? this._N - 1 : v; }
   _inBounds(x, z) { return x >= 0 && z >= 0 && x < this._N && z < this._N; }
-  _clipAt(x, z) { return this._inBounds(x, z) ? this._clip[x * this._N + z] : B; }
+  _clipAt(x, z) { return this._inBounds(x, z) ? this._clip[x * this._N + z] : CLIP_B; }
 
   _canStep(fx, fz, dx, dz) {
     const tx = fx + dx, tz = fz + dz;
     if (!this._inBounds(tx, tz)) return false;
     const c = this._clipAt(tx, tz);
-    if (dz === 1 && dx === 0) return !(c & (B | WS));            // N: enter target's south edge
-    if (dz === -1 && dx === 0) return !(c & (B | WN));           // S
-    if (dx === 1 && dz === 0) return !(c & (B | WW));            // E: enter target's west edge
-    if (dx === -1 && dz === 0) return !(c & (B | WE));           // W
+    if (dz === 1 && dx === 0) return !(c & (CLIP_B | CLIP_WS));            // N: enter target's south edge
+    if (dz === -1 && dx === 0) return !(c & (CLIP_B | CLIP_WN));           // S
+    if (dx === 1 && dz === 0) return !(c & (CLIP_B | CLIP_WW));            // E: enter target's west edge
+    if (dx === -1 && dz === 0) return !(c & (CLIP_B | CLIP_WE));           // W
     // diagonals: both orthogonals clear AND the corner tile's two facing edges (no corner-cutting)
-    if (dx === 1 && dz === 1) return this._canStep(fx, fz, 0, 1) && this._canStep(fx, fz, 1, 0) && !(c & (B | WS | WW));
-    if (dx === -1 && dz === 1) return this._canStep(fx, fz, 0, 1) && this._canStep(fx, fz, -1, 0) && !(c & (B | WS | WE));
-    if (dx === 1 && dz === -1) return this._canStep(fx, fz, 0, -1) && this._canStep(fx, fz, 1, 0) && !(c & (B | WN | WW));
-    if (dx === -1 && dz === -1) return this._canStep(fx, fz, 0, -1) && this._canStep(fx, fz, -1, 0) && !(c & (B | WN | WE));
+    if (dx === 1 && dz === 1) return this._canStep(fx, fz, 0, 1) && this._canStep(fx, fz, 1, 0) && !(c & (CLIP_B | CLIP_WS | CLIP_WW));
+    if (dx === -1 && dz === 1) return this._canStep(fx, fz, 0, 1) && this._canStep(fx, fz, -1, 0) && !(c & (CLIP_B | CLIP_WS | CLIP_WE));
+    if (dx === 1 && dz === -1) return this._canStep(fx, fz, 0, -1) && this._canStep(fx, fz, 1, 0) && !(c & (CLIP_B | CLIP_WN | CLIP_WW));
+    if (dx === -1 && dz === -1) return this._canStep(fx, fz, 0, -1) && this._canStep(fx, fz, -1, 0) && !(c & (CLIP_B | CLIP_WN | CLIP_WE));
     return false;
   }
 
@@ -200,7 +200,7 @@ export class AE1TileMover extends AE1ThirdPersonCharacter {
         // Turn to face the way we move. The character mesh's front is local -Z
         // (glTF convention), so a raw atan2 yaw points its BACK forward — hence
         // facingOffset (default 180). Tune the dat if a mesh faces elsewhere.
-        this._facing = Math.atan2(ddx, ddz) * DEG + (Number(this.facingOffset) || 0);
+        this._facing = Math.atan2(ddx, ddz) * RAD_TO_DEG + (Number(this.facingOffset) || 0);
         const step = Math.min(budget, dist);
         this.x += (ddx / dist) * step;
         this.z += (ddz / dist) * step;

@@ -52,6 +52,9 @@ ENGINE_MODULES = [
     # hitbox.js before thirdperson.js: the character imports AE1Hitbox.
     "input.js",
     "hitbox.js",
+    # Before thirdperson.js: the character creates its lock-on marker (only
+    # inside a method, so not load-bearing — but base before user reads true).
+    "lockmarker.js",
     "thirdperson.js",
     # After thirdperson.js: AE1Projectile and AE1NPC import its quat kit,
     # AE1PassiveDialogue its character class. passivedialogue.js BEFORE
@@ -66,6 +69,29 @@ ENGINE_MODULES = [
     "particles.js",
     "scatter.js",
     "perspectivecamera.js",
+    # The built-ins added with the 3D work (§18.40 onward). They were never
+    # listed, so EVERY 2D export refused (the guard below doing its job) —
+    # found 2026-11-12 by the first 2D project in months. All of them must sit
+    # BEFORE ags/runtime.js: its BUILTINS table names each class when it
+    # evaluates, and a class declaration is not hoisted. Within the block a
+    # base comes before its subclass: enemyattacks before enemy/aircraft/
+    # followerpod, rsskills before gamehud.
+    "enemyattacks.js",
+    "enemy.js",
+    "aircraft.js",
+    "followerpod.js",
+    "ladder.js",
+    "tilemover.js",
+    "triggerbox.js",
+    "elementgraph.js",
+    "clickmarker.js",
+    "mousecursor.js",
+    "rsskills.js",
+    "gamehud.js",
+    "light.js",
+    "postfx.js",
+    "cameracurve.js",
+    "debugmenu.js",
     "scene.js",
     "ags/reader.js",
     "ags/compiler.js",
@@ -79,15 +105,69 @@ ENGINE_MODULES = [
     "game.js",
 ]
 
+#: Engine modules that can NOT go into the classic (2D) bundle, each with the
+#: reason. A module here is a decision, not an omission — the guard in
+#: bundle_engine requires every module to be either listed above or here. Any
+#: name a bundled module imports from an excluded one is declared as a STUB that
+#: throws a clear error when used, so the bundle never dies of a ReferenceError
+#: on boot (the failure ENGINE_MODULES exists to prevent): a 2D game simply
+#: cannot reach the 3D-only feature. 3D games are unaffected — they ship the
+#: real ES-module graph (bundle_modules_3d).
+CLASSIC_EXCLUDED: dict[str, str] = {}
+
 IMPORT_RE = re.compile(r"^\s*import\s+.*?from\s+['\"].*?['\"];?\s*$", re.MULTILINE)
 EXPORT_RE = re.compile(r"^export\s+(?=(?:default\s+)?(?:const|let|var|function|class|async))", re.MULTILINE)
 EXPORT_LIST_RE = re.compile(r"^export\s*\{[^}]*\};?\s*$", re.MULTILINE)
+
+#: `import { a, b } from './x.js'` — the names and the specifier (single-line,
+#: the only import shape the engine's own modules use; see bundle_engine).
+_NAMED_IMPORT_RE = re.compile(r"^\s*import\s*\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]", re.MULTILINE)
 
 #: Top-level declarations, for the collision check below.
 DECL_RE = re.compile(
     r"^(?:export\s+)?(?:async\s+)?(?:function\s*\*?\s+|class\s+|const\s+|let\s+|var\s+)([A-Za-z_$][\w$]*)",
     re.MULTILINE,
 )
+
+#: A top-level `const|let|var` line, for the declarators after the first.
+_VAR_LINE_RE = re.compile(r"^(?:export\s+)?(?:const|let|var)\s+([^\n]*)", re.MULTILINE)
+
+
+def _top_level_names(src: str) -> list[str]:
+    """Every name declared at a module's top level: DECL_RE's first name, plus
+    the 2nd..nth declarator of a one-line `const a = 1, b = 2;` (DECL_RE stops
+    at the first, which let tilemover's `WS` collide with the AGS reader's
+    unseen — found 2026-11-12). Commas inside brackets/strings are skipped."""
+    names = list(DECL_RE.findall(src))
+    for m in _VAR_LINE_RE.finditer(src):
+        text = m.group(1)
+        depth, quote, start, segs = 0, None, 0, []
+        for i, ch in enumerate(text):
+            if quote:
+                if ch == quote and text[i - 1] != "\\":
+                    quote = None
+            elif ch in "'\"`":
+                quote = ch
+            elif ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+            elif ch == "," and depth == 0:
+                segs.append(text[start:i]); start = i + 1
+            elif ch == ";" and depth == 0:
+                break
+            elif ch == "/" and text[i + 1 : i + 2] == "/" and depth == 0:
+                break
+        else:
+            i = len(text)
+        if not segs:
+            continue
+        segs.append(text[start:i])
+        for seg in segs[1:]:
+            n = re.match(r"\s*([A-Za-z_$][\w$]*)\s*(?:=|$)", seg)
+            if n:
+                names.append(n.group(1))
+    return names
 
 
 #: Content-addressed media filenames. Used to tell a hash from an authored name.
@@ -135,16 +215,39 @@ def bundle_engine(engine_dir: Path) -> str:
         for p in engine_dir.rglob("*.js")
         if not (rel := p.relative_to(engine_dir)).as_posix().startswith(_EXEMPT)
     }
-    unlisted = sorted(on_disk - set(ENGINE_MODULES))
+    unlisted = sorted(on_disk - set(ENGINE_MODULES) - set(CLASSIC_EXCLUDED))
     if unlisted:
         raise ExportError(
             f"Engine module(s) not in ENGINE_MODULES: {', '.join(unlisted)}. "
-            f"Add them in dependency order -- an unlisted module is silently "
-            f"absent from every shipped game."
+            f"Add them in dependency order -- or, if one cannot run in a 2D "
+            f"game (it imports three.js), to CLASSIC_EXCLUDED with the reason. "
+            f"An unlisted module is silently absent from every shipped game."
         )
 
     parts: list[str] = []
     seen: dict[str, str] = {}
+
+    # Stubs for every name a bundled module imports from an excluded one.
+    stubs: dict[str, str] = {}
+    for rel in ENGINE_MODULES:
+        path = engine_dir / rel
+        if not path.is_file():
+            continue
+        for names, spec in _NAMED_IMPORT_RE.findall(path.read_text(encoding="utf-8")):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(rel), spec))
+            if target in CLASSIC_EXCLUDED:
+                for name in (n.strip() for n in names.split(",")):
+                    if name:
+                        stubs[name] = target
+    if stubs:
+        lines = [
+            f"function {name}() {{ throw new Error('{name} ({target}) is not in 2D games: "
+            f"{CLASSIC_EXCLUDED[target]}'); }}"
+            for name, target in sorted(stubs.items())
+        ]
+        parts.append("/* ===== stubs for modules kept out of the classic bundle ===== */\n" + "\n".join(lines) + "\n")
+        for name, target in stubs.items():
+            seen[name] = f"stub of {target}"
 
     for rel in ENGINE_MODULES:
         path = engine_dir / rel
@@ -155,7 +258,7 @@ def bundle_engine(engine_dir: Path) -> str:
 
         # A name defined twice would silently shadow once concatenated, and the
         # symptom would be a baffling runtime bug far from the cause. Refuse.
-        for name in DECL_RE.findall(src):
+        for name in _top_level_names(src):
             if name in seen and seen[name] != rel:
                 raise ExportError(
                     f"Bundle collision: '{name}' is declared in both {seen[name]} and {rel}. "

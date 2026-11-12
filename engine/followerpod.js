@@ -33,13 +33,9 @@
 
 import { AE1Element, defineDatAccessors } from './element.js';
 import { AE1Model } from './model3d.js';
-import { AE1AoeWave } from './enemyattacks.js';
+import { AE1AoeWave, findPlayer } from './enemyattacks.js';
 
 const POD_DEG = Math.PI / 180;
-
-function findPlayer(scn) {
-  return scn?.all().find((e) => e._inv && typeof e.equipIndex === 'function') ?? null;
-}
 
 function findCamera(scn) {
   return scn?.all().find((e) => typeof e._camTick === 'function') ?? null;

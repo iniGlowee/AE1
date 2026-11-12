@@ -49,7 +49,11 @@ export const BUILTINS = {
 };
 ```
 
-3. Add its module to `ENGINE_MODULES` in `exporter.py`, **in dependency order**.
+3. Add its module to `ENGINE_MODULES` in `exporter.py`, **in dependency order** — before
+   `ags/runtime.js`, base class before subclass. If it cannot run in a 2D game (it imports
+   three.js), add it to `CLASSIC_EXCLUDED` with the reason instead. The 2D bundle is ONE scope:
+   a top-level name another module also declares (`DEG`, `clamp01`) refuses the export —
+   import the shared one (`DEG` from `element.js`) instead of copying it (§18.122).
 
 That's it — chain resolution, dat merging, and rehydration already handle it. This is how the
 whole HUD layer was added without new machinery — and later `Model`, `Controller`,

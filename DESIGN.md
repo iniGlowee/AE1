@@ -3916,3 +3916,37 @@ Keep hair PNG (§18.96): a blend uses the full alpha ramp, so a compressed
 ramp would band — PNG matters MORE under blending than under a cutout.
 Verified on the shipped build (not a live tweak): clean smooth bob, materials
 ship transparent/alphaTest 0.05/depthWrite by default.
+
+## 18.122 Every 2D export refused, and the guard was hiding the collisions behind it
+
+Exporting any 2D (point-and-click) project answered 400, "Engine module(s)
+not in ENGINE_MODULES", naming 17 modules. Every built-in added with the 3D
+work had reached the editor and never the classic bundle's list, and the
+membership guard (the `sprite.js` lesson) refused every 2D export since. 3D
+games never noticed: they ship the real module graph (`bundle_modules_3d`),
+not the list.
+
+The 17 are now listed, all BEFORE `ags/runtime.js` (its `BUILTINS` table
+names each class when it evaluates, and a class declaration is not hoisted),
+base before subclass. A new `CLASSIC_EXCLUDED` map is where a module that
+cannot run in a 2D game (one that imports three.js) goes, with its reason; it
+is empty in this tree. The guard accepts a module that is listed or excluded,
+nothing else, and any name a bundled module imports from an excluded one is
+declared as a stub that throws a clear error, so a 2D bundle never dies of a
+`ReferenceError` on boot.
+
+With the guard satisfied, the collision check ran over the full list for the
+first time and refused: `DEG`, `clamp01` and `findPlayer` were each declared
+at the top level of more than one module (two pairs among modules that were
+listed all along). Each is now defined once: `DEG` (π/180) exported by
+`element.js`, which those modules already import; `clamp01` by `musicbus.js`;
+`findPlayer` by `enemyattacks.js`. `tilemover.js`'s `DEG` was a different
+value under the same name (180/π) and is `RAD_TO_DEG`; its packed clip bits
+`B, WN, WS, WE, WW` are `CLIP_*`. That last clash the check could not see —
+it read only the first name of `const a = 1, b = 2;` — so tilemover's `WS`
+against the AGS reader's `WS` passed the bundler and failed in the browser.
+The check now reads every declarator of a one-line declaration.
+
+Verified: a 2D project exports 200 and, opened from disk with no server,
+boots, and every one of WASD and the four arrows moves it; the 3D starter
+still exports and runs.
